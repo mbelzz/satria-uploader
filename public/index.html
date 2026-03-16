@@ -1,0 +1,246 @@
+﻿<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SATRIA UPLOADER 👾</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Rajdhani:wght@300;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --neon-purple: #bc13fe;
+            --neon-cyan: #05ffa1;
+            --neon-red: #ff3131;
+            --dark-bg: #0b0e14;
+            --card-bg: #1a1e26;
+        }
+        body { 
+            background-color: var(--dark-bg); 
+            color: #e0e0e0;
+            font-family: 'Rajdhani', sans-serif;
+        }
+        h2, h4 { font-family: 'Orbitron', sans-serif; text-transform: uppercase; letter-spacing: 2px; }
+        .card { 
+            background: var(--card-bg); 
+            border: 1px solid var(--neon-purple);
+            border-radius: 10px; 
+            box-shadow: 0 0 15px rgba(188, 19, 254, 0.3); 
+        }
+        .gaming-title { color: var(--neon-cyan); text-shadow: 0 0 10px var(--neon-cyan); }
+        .btn-gaming { 
+            background: transparent; 
+            border: 2px solid var(--neon-cyan); 
+            color: var(--neon-cyan); 
+            font-weight: bold;
+            transition: 0.3s;
+        }
+        .btn-gaming:hover { 
+            background: var(--neon-cyan); 
+            color: black; 
+            box-shadow: 0 0 20px var(--neon-cyan);
+        }
+        .progress { background: #333; height: 30px; border-radius: 5px; overflow: hidden; }
+        .progress-bar { 
+            background: linear-gradient(90deg, var(--neon-purple), var(--neon-cyan)); 
+            box-shadow: 0 0 15px var(--neon-cyan);
+            font-weight: bold;
+            color: #000;
+        }
+        #progressContainer { display: none; margin-top: 20px; }
+        .list-group-item { 
+            background: rgba(255, 255, 255, 0.05); 
+            border-color: #333; 
+            color: #ccc;
+            margin-bottom: 5px;
+            border-radius: 5px !important;
+        }
+        .list-group-item:hover { background: rgba(188, 19, 254, 0.1); }
+        .form-control { 
+            background: #111; 
+            border: 1px solid #444; 
+            color: white; 
+        }
+        .form-control:focus { background: #111; border-color: var(--neon-purple); color: white; box-shadow: none; }
+        
+        /* Badges Styling */
+        .badge-btn { text-decoration: none; padding: 5px 10px; border-radius: 5px; font-size: 11px; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        .badge-download { background: var(--neon-purple); color: white; }
+        .badge-play { background: var(--neon-cyan); color: black; }
+        .badge-delete { background: var(--neon-red); color: white; }
+        .badge-btn:hover { filter: brightness(1.2); transform: scale(1.05); color: #fff; }
+
+        #mediaPlayerContainer { display: none; margin-top: 20px; border-top: 1px dashed var(--neon-cyan); padding-top: 20px; }
+        audio { width: 100%; filter: invert(100%) hue-rotate(180deg) brightness(1.5); }
+        video { 
+            width: 100%; 
+            border: 2px solid var(--neon-cyan); 
+            border-radius: 10px; 
+            box-shadow: 0 0 20px rgba(5, 255, 161, 0.3);
+            background: #000;
+        }
+    </style>
+</head>
+<body>
+    <div class="container py-5">
+        <div class="row justify-content-center">
+            <div class="col-md-9">
+                <div class="card p-4 mb-4">
+                    <h2 class="text-center mb-4 gaming-title">👾 SATRIA UPLOADER</h2>
+                    <p class="text-center text-muted small">SYSTEM STATUS: <span id="sysStatus" class="text-success">ONLINE</span></p>
+                    
+                    <div class="mb-3">
+                        <label class="form-label text-muted">UPLOAD DATA FRAGMENT:</label>
+                        <input class="form-control" type="file" id="fileInput">
+                    </div>
+                    
+                    <button class="btn btn-gaming w-100 mb-2" onclick="startUpload()" id="uploadBtn">EXECUTE UPLOAD</button>
+
+                    <div id="progressContainer">
+                        <div class="progress mb-2">
+                            <div id="progressBar" class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 0%;">0%</div>
+                        </div>
+                        <p id="statusLabel" class="text-center small text-info">ANALYZING BYTES...</p>
+                    </div>
+                </div>
+
+                <div class="card p-4">
+                    <h4 class="mb-3">💾 ARCHIVED DATA</h4>
+                    <ul id="fileList" class="list-group list-group-flush mb-3">
+                        <li class="list-group-item text-muted text-center italic">Scanning for fragments...</li>
+                    </ul>
+
+                    <div id="mediaPlayerContainer">
+                        <p class="text-center small gaming-title mb-2" id="playingTitle">STREAMING: NONE</p>
+                        <audio id="audioElement" controls class="d-none"></audio>
+                        <video id="videoElement" controls class="d-none"></video>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const CHUNK_SIZE = 1 * 1024 * 1024; // 1MB
+
+        async function startUpload() {
+            const fileInput = document.getElementById('fileInput');
+            const file = fileInput.files[0];
+            if (!file) return alert('Pilih file dulu Sat!');
+
+            const totalChunks = Math.ceil(file.size / CHUNK_SIZE);
+            const fileName = Date.now() + '-' + file.name;
+
+            document.getElementById('progressContainer').style.display = 'block';
+            document.getElementById('uploadBtn').disabled = true;
+
+            for (let i = 0; i < totalChunks; i++) {
+                const start = i * CHUNK_SIZE;
+                const end = Math.min(start + CHUNK_SIZE, file.size);
+                const chunk = file.slice(start, end);
+
+                const formData = new FormData();
+                formData.append('chunk', chunk);
+                formData.append('filename', fileName);
+                formData.append('chunkIndex', i);
+                formData.append('totalChunks', totalChunks);
+
+                try {
+                    await fetch('/upload-chunk', { method: 'POST', body: formData });
+                    const percent = Math.round(((i + 1) / totalChunks) * 100);
+                    const bar = document.getElementById('progressBar');
+                    bar.style.width = percent + '%';
+                    bar.innerText = percent + '%';
+                    document.getElementById('statusLabel').innerText = `TRANSFERRING CHUNK [${i + 1}/${totalChunks}]`;
+                } catch (err) {
+                    alert('Gagal upload!');
+                    return;
+                }
+            }
+            document.getElementById('statusLabel').innerText = 'STITCHING DATA...';
+            setTimeout(loadFileList, 1500);
+        }
+
+        async function loadFileList() {
+            const res = await fetch('/files');
+            const files = await res.json();
+            const list = document.getElementById('fileList');
+            list.innerHTML = '';
+
+            if (files.length === 0) {
+                list.innerHTML = '<li class="list-group-item text-muted text-center">Empty database.</li>';
+                return;
+            }
+
+            files.forEach(f => {
+                const li = document.createElement('li');
+                li.className = 'list-group-item d-flex justify-content-between align-items-center flex-wrap gap-2';
+                
+                const isAudio = /\.(mp3|wav|ogg|m4a)$/i.test(f);
+                const isVideo = /\.(mp4|webm|mov|mkv)$/i.test(f);
+                
+                let playBtn = '';
+                if (isAudio) playBtn = `<span class="badge-btn badge-play" onclick="playMedia('${f}', 'audio')">STREAM</span>`;
+                if (isVideo) playBtn = `<span class="badge-btn badge-play" onclick="playMedia('${f}', 'video')">WATCH</span>`;
+
+                li.innerHTML = `
+                    <span class="text-truncate" style="max-width: 40%; font-size: 14px;">${f}</span>
+                    <div class="d-flex gap-2">
+                        ${playBtn}
+                        <a href="/download/${f}" class="badge-btn badge-download">Download bro</a>
+                        <span class="badge-btn badge-delete" onclick="deleteFile('${f}')">delete</span>
+                    </div>
+                `;
+                list.appendChild(li);
+            });
+            document.getElementById('uploadBtn').disabled = false;
+        }
+
+        async function deleteFile(filename) {
+            if (!confirm(`Hapus ${filename}? Data bakal ilang selamanya bro?`)) return;
+
+            try {
+                const res = await fetch(`/delete/${filename}`, { method: 'DELETE' });
+                const result = await res.json();
+                if (result.status === 'success') {
+                    // Tutup player kalau file yang dihapus lagi diputer
+                    const title = document.getElementById('playingTitle').innerText;
+                    if (title.includes(filename)) {
+                        document.getElementById('mediaPlayerContainer').style.display = 'none';
+                        document.getElementById('audioElement').pause();
+                        document.getElementById('videoElement').pause();
+                    }
+                    loadFileList();
+                }
+            } catch (err) {
+                alert('Gagal hapus data!');
+            }
+        }
+
+        function playMedia(filename, type) {
+            const audio = document.getElementById('audioElement');
+            const video = document.getElementById('videoElement');
+            const container = document.getElementById('mediaPlayerContainer');
+            const title = document.getElementById('playingTitle');
+
+            // Reset
+            audio.pause(); audio.classList.add('d-none');
+            video.pause(); video.classList.add('d-none');
+
+            if (type === 'audio') {
+                audio.src = `/view/${filename}`;
+                audio.classList.remove('d-none');
+                audio.play();
+            } else if (type === 'video') {
+                video.src = `/view/${filename}`;
+                video.classList.remove('d-none');
+                video.play();
+            }
+
+            title.innerText = `STREAMING: ${filename}`;
+            container.style.display = 'block';
+        }
+
+        loadFileList();
+    </script>
+</body>
+</html>
